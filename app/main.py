@@ -1,3 +1,5 @@
+import os
+
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
@@ -14,6 +16,9 @@ from app.services.screen_monitor import ScreenMonitor
 
 def create_app() -> FastAPI:
     setup_logging()
+    # StaticFiles requires these directories to exist when it is mounted
+    os.makedirs("results", exist_ok=True)
+    os.makedirs(settings.results_stream_recordings_dir, exist_ok=True)
     application = FastAPI(title=settings.app_name)
     application.include_router(router)
     application.include_router(ui_router)
