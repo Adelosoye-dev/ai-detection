@@ -6,6 +6,13 @@ class Settings(BaseSettings):
 
     app_name: str = "weapon-detection-api"
     model_path: str = "models/best.pt"
+    fire_model_path: str = "models/fire_smoke.pt"
+    enable_fire_detection: bool = True
+
+    # Turn both off on a shared server: uploads only, and no listing of other people's results
+    enable_live_monitoring: bool = True
+    enable_gallery: bool = True
+    max_upload_mb: int = 0  # 0 means unlimited
 
     upload_images_dir: str = "uploads/images"
     upload_videos_dir: str = "uploads/videos"

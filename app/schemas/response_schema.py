@@ -11,6 +11,8 @@ class Detection(BaseModel):
 
 class ImageAnalysisResponse(BaseModel):
     weapon_detected: bool
+    fire_detected: bool = False
+    smoke_detected: bool = False
     detections: list[Detection]
     annotated_image_path: str | None = None
     annotated_image_url: str | None = None
@@ -18,5 +20,7 @@ class ImageAnalysisResponse(BaseModel):
 
 class VideoAnalysisResponse(BaseModel):
     weapon_detected: bool
+    fire_detected: bool = False
+    smoke_detected: bool = False
     detections: list[Detection]
     alert_frames_dir: str | None = None

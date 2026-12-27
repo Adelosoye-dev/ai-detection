@@ -1,8 +1,8 @@
 # AI Detection
 
-Detects guns in images, videos and live RTSP camera or drone feeds, using a YOLOv8 model behind a FastAPI server.
+Detects guns, fire and smoke in images, videos and live RTSP camera or drone feeds, using YOLOv8 models behind a FastAPI server.
 
-> **Status:** demo. The model can miss guns and raise false alarms, so do not rely on it for safety decisions.
+> **Status:** demo. The model can miss guns or fires and raise false alarms, so do not rely on it for safety decisions.
 
 ## Features
 
@@ -11,7 +11,7 @@ Detects guns in images, videos and live RTSP camera or drone feeds, using a YOLO
 - Interactive API documentation (Swagger)
 - Simple web page for testing
 
-The included model (`models/best.pt`) has one label, `Gun`. It does not detect fire.
+Two models run on every image: `models/best.pt` (guns) and `models/fire_smoke.pt` (fire and smoke).
 
 ## Setup (Windows, Python 3.11)
 
@@ -45,11 +45,15 @@ py -3.11 -m venv .venv
 
 ## Configuration
 
-All settings are optional. To change one, set an environment variable or add it to a `.env` file in the project folder. Do not commit `.env`.
+All settings are optional. To change one, set an environment variable or copy `.env.example` to `.env` and edit it. Do not commit `.env`.
 
 | Variable | Default | Purpose |
 |---|---|---|
 | `WEAPON_DETECT_MODEL_PATH` | `models/best.pt` | Model file |
+| `WEAPON_DETECT_ENABLE_FIRE_DETECTION` | `true` | Run the fire and smoke model |
+| `WEAPON_DETECT_ENABLE_LIVE_MONITORING` | `true` | Screen, webcam and RTSP features |
+| `WEAPON_DETECT_ENABLE_GALLERY` | `true` | Results gallery on the test page |
+| `WEAPON_DETECT_MAX_UPLOAD_MB` | `0` | Upload size limit (0 = unlimited) |
 | `WEAPON_DETECT_CONF_THRESHOLD` | `0.25` | Minimum confidence to report a detection |
 | `WEAPON_DETECT_ALERT_CONF_THRESHOLD` | `0.3` | Minimum confidence to raise an alert |
 | `WEAPON_DETECT_FRAME_SKIP` | `5` | Analyze every Nth frame of a video |
@@ -59,10 +63,19 @@ All settings are optional. To change one, set an environment variable or add it 
 
 See `app/core/config.py` for the full list.
 
+## Hosting
+
+The `Dockerfile` runs an upload-only server: live monitoring and the gallery are off, and uploads are limited to 50 MB. It needs more than 512 MB of memory; 2 GB is recommended.
+
+`render.yaml` sets this up on Render's Standard plan (paid):
+https://render.com/deploy?repo=https://github.com/Adelosoye-dev/ai-detection
+
 ## Security
 
 The API has no login, and `/streams/status` shows full RTSP addresses, including any passwords in them. Add authentication before making the server reachable by others.
 
 ## Credits
 
-Original project by [fktona](https://github.com/fktona).
+- Original project by [fktona](https://github.com/fktona)
+- Fire and smoke model: [rabahdev/fire-smoke-yolov8n](https://huggingface.co/rabahdev/fire-smoke-yolov8n) (AGPL-3.0)
+- Detection library: [Ultralytics](https://github.com/ultralytics/ultralytics) (AGPL-3.0)

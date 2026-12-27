@@ -14,8 +14,10 @@ from app.services.video_processor import VideoProcessor
 from app.utils.file_handler import FileValidationError, save_upload_file
 
 router = APIRouter(include_in_schema=False)
+live_router = APIRouter(include_in_schema=False)
 
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parent.parent / "templates"))
+templates.env.globals["settings"] = settings
 
 
 def get_detection_service(request: Request) -> DetectionService:
@@ -65,13 +67,15 @@ async def root() -> RedirectResponse:
     return RedirectResponse(url="/ui")
 
 
-@router.get("/streams/wall", response_class=HTMLResponse)
+@live_router.get("/streams/wall", response_class=HTMLResponse)
 async def streams_wall(request: Request) -> HTMLResponse:
     return templates.TemplateResponse("streams_wall.html", {"request": request})
 
 
 @router.get("/ui/runs")
 async def ui_runs(kind: str) -> dict[str, object]:
+    if not settings.enable_gallery:
+        raise HTTPException(status_code=404, detail="Gallery is disabled")
     if kind == "images":
         root_dir = Path(settings.results_images_dir)
     elif kind == "videos":
@@ -85,7 +89,7 @@ async def ui_runs(kind: str) -> dict[str, object]:
 
 
 @router.post("/ui/analyze-image", response_class=HTMLResponse)
-async def ui_analyze_image(
+def ui_analyze_image(
     request: Request,
     file: UploadFile = File(...),
     detection_service: DetectionService = Depends(get_detection_service),
@@ -96,7 +100,10 @@ async def ui_analyze_image(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     processor = ImageProcessor(detection_service)
-    result = processor.analyze(image_path)
+    try:
+        result = processor.analyze(image_path)
+    except FileValidationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     response = ImageAnalysisResponse(**result)
 
     return templates.TemplateResponse(
@@ -105,6 +112,8 @@ async def ui_analyze_image(
             "request": request,
             "image_result": {
                 "weapon_detected": response.weapon_detected,
+                "fire_detected": response.fire_detected,
+                "smoke_detected": response.smoke_detected,
                 "detections": response.detections,
                 "annotated_image_url": _results_url(response.annotated_image_path)
                 if response.annotated_image_path
@@ -116,7 +125,7 @@ async def ui_analyze_image(
 
 
 @router.post("/ui/analyze-video", response_class=HTMLResponse)
-async def ui_analyze_video(
+def ui_analyze_video(
     request: Request,
     file: UploadFile = File(...),
     detection_service: DetectionService = Depends(get_detection_service),
@@ -127,7 +136,10 @@ async def ui_analyze_video(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     processor = VideoProcessor(detection_service)
-    result = processor.analyze(video_path)
+    try:
+        result = processor.analyze(video_path)
+    except FileValidationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     response = VideoAnalysisResponse(**result)
 
     alert_urls: list[str] = []
@@ -146,6 +158,8 @@ async def ui_analyze_video(
             "image_result": None,
             "video_result": {
                 "weapon_detected": response.weapon_detected,
+                "fire_detected": response.fire_detected,
+                "smoke_detected": response.smoke_detected,
                 "detections": response.detections,
                 "alert_frame_urls": alert_urls,
             },
@@ -153,7 +167,7 @@ async def ui_analyze_video(
     )
 
 
-@router.post("/ui/start-screen-monitor")
+@live_router.post("/ui/start-screen-monitor")
 async def ui_start_monitor(
     monitor: ScreenMonitor = Depends(get_screen_monitor),
 ) -> dict[str, str]:
@@ -161,7 +175,7 @@ async def ui_start_monitor(
     return {"status": "started" if started else "already_running"}
 
 
-@router.post("/ui/stop-screen-monitor")
+@live_router.post("/ui/stop-screen-monitor")
 async def ui_stop_monitor(
     monitor: ScreenMonitor = Depends(get_screen_monitor),
 ) -> dict[str, str]:

@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: ai-detection
+    runtime: docker
+    # The two models need more than 512 MB, so the free and starter plans are too small
+    plan: standard
+    healthCheckPath: /openapi.json

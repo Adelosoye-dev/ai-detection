@@ -5,8 +5,9 @@ from datetime import timedelta
 import cv2
 
 from app.core.config import settings
-from app.services.detection_service import DetectionService
+from app.services.detection_service import DetectionService, summarize
 from app.utils.alert import play_alert_async
+from app.utils.file_handler import FileValidationError
 from app.utils.run_id import make_run_id
 
 logger = logging.getLogger(__name__)
@@ -25,7 +26,7 @@ class VideoProcessor:
 
         cap = cv2.VideoCapture(video_path)
         if not cap.isOpened():
-            raise RuntimeError("Unable to open video file")
+            raise FileValidationError("Unable to read video file")
 
         fps = cap.get(cv2.CAP_PROP_FPS) or 25.0
         frame_skip = max(1, settings.frame_skip)
@@ -68,7 +69,7 @@ class VideoProcessor:
                             last_alert_time = frame_index / fps
 
                     logger.info(
-                        "Weapon detected in video",
+                        "Hazard detected in video",
                         extra={"video_path": video_path, "frame": frame_index, "detections": len(result["detections"])},
                     )
 
@@ -77,7 +78,7 @@ class VideoProcessor:
             cap.release()
 
         return {
-            "weapon_detected": len(detections) > 0,
+            **summarize(detections),
             "detections": detections,
             "alert_frames_dir": run_dir,
         }

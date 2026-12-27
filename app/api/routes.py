@@ -18,6 +18,7 @@ from app.services.video_processor import VideoProcessor
 from app.utils.file_handler import FileValidationError, save_upload_file
 
 router = APIRouter()
+live_router = APIRouter()
 
 
 def get_detection_service(request: Request) -> DetectionService:
@@ -87,7 +88,7 @@ def _result_url(base_url: str, file_path: str) -> str:
     "/analyze-image",
     response_model=ImageAnalysisResponse,
     summary="Analyze an uploaded image",
-    description="Upload a single image file and return weapon detections with an annotated image path.",
+    description="Upload a single image file and return gun, fire and smoke detections with an annotated image path.",
     responses={
         200: {
             "description": "Detection results",
@@ -95,9 +96,11 @@ def _result_url(base_url: str, file_path: str) -> str:
                 "application/json": {
                     "example": {
                         "weapon_detected": True,
+                        "fire_detected": False,
+                        "smoke_detected": False,
                         "detections": [
                             {
-                                "object": "gun",
+                                "object": "Gun",
                                 "confidence": 0.93,
                                 "bbox": [120.5, 80.2, 260.9, 190.6],
                                 "timestamp": None,
@@ -112,7 +115,7 @@ def _result_url(base_url: str, file_path: str) -> str:
         400: {"description": "Invalid file extension"},
     },
 )
-async def analyze_image(
+def analyze_image(
     request: Request,
     file: UploadFile = File(..., description="Image file to analyze (jpg, png, webp, avif, bmp)."),
     detection_service: DetectionService = Depends(get_detection_service),
@@ -124,7 +127,10 @@ async def analyze_image(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     processor = ImageProcessor(detection_service)
-    result = processor.analyze(image_path)
+    try:
+        result = processor.analyze(image_path)
+    except FileValidationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     base_url = str(request.base_url).rstrip("/")
     if result.get("annotated_image_path"):
         result["annotated_image_url"] = _result_url(base_url, result["annotated_image_path"])
@@ -143,9 +149,11 @@ async def analyze_image(
                 "application/json": {
                     "example": {
                         "weapon_detected": True,
+                        "fire_detected": False,
+                        "smoke_detected": False,
                         "detections": [
                             {
-                                "object": "knife",
+                                "object": "Gun",
                                 "confidence": 0.88,
                                 "bbox": [44.0, 99.0, 120.0, 188.0],
                                 "timestamp": "00:00:02.1",
@@ -160,7 +168,7 @@ async def analyze_image(
         400: {"description": "Invalid file extension"},
     },
 )
-async def analyze_video(
+def analyze_video(
     request: Request,
     file: UploadFile = File(..., description="Video file to analyze (mp4, avi, mov, mkv)."),
     detection_service: DetectionService = Depends(get_detection_service),
@@ -172,7 +180,10 @@ async def analyze_video(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     processor = VideoProcessor(detection_service)
-    result = processor.analyze(video_path)
+    try:
+        result = processor.analyze(video_path)
+    except FileValidationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     base_url = str(request.base_url).rstrip("/")
     for det in result.get("detections", []):
         frame_path = det.pop("frame_path", None)
@@ -181,7 +192,7 @@ async def analyze_video(
     return VideoAnalysisResponse(**result)
 
 
-@router.post(
+@live_router.post(
     "/start-screen-monitor",
     include_in_schema=False,
 )
@@ -200,7 +211,7 @@ async def start_screen_monitor(
     return {"status": "started"}
 
 
-@router.post(
+@live_router.post(
     "/stop-screen-monitor",
     include_in_schema=False,
 )
@@ -214,7 +225,7 @@ async def stop_screen_monitor(
     return {"status": "stopped"}
 
 
-@router.post("/start-webcam-monitor", include_in_schema=False)
+@live_router.post("/start-webcam-monitor", include_in_schema=False)
 async def start_webcam_monitor(
     preview: bool | None = None,
     monitor: CameraMonitor = Depends(get_camera_monitor),
@@ -226,7 +237,7 @@ async def start_webcam_monitor(
     return {"status": "started"}
 
 
-@router.post(
+@live_router.post(
     "/start-rtsp-monitor",
     # include_in_schema=False,
     summary="Start a single RTSP monitor",
@@ -259,7 +270,7 @@ async def start_rtsp_monitor(
     return {"status": "started"}
 
 
-@router.post("/stop-camera-monitor", include_in_schema=False)
+@live_router.post("/stop-camera-monitor", include_in_schema=False)
 async def stop_camera_monitor(
     monitor: CameraMonitor = Depends(get_camera_monitor),
 ) -> dict[str, str]:
@@ -270,7 +281,7 @@ async def stop_camera_monitor(
     return {"status": "stopped"}
 
 
-@router.get("/camera/stream", include_in_schema=False)
+@live_router.get("/camera/stream", include_in_schema=False)
 async def camera_stream(
     monitor: CameraMonitor = Depends(get_camera_monitor),
 ) -> StreamingResponse:
@@ -280,7 +291,7 @@ async def camera_stream(
     )
 
 
-@router.get(
+@live_router.get(
     "/screen/stream",
     include_in_schema=False,
 )
@@ -293,7 +304,7 @@ async def screen_stream(
     )
 
 
-@router.post(
+@live_router.post(
     "/streams/start",
     summary="Start RTSP stream worker",
     description="Start a managed RTSP stream by `stream_id` with low-latency capture and detection.",
@@ -339,7 +350,7 @@ async def start_stream(
     }
 
 
-@router.post(
+@live_router.post(
     "/streams/stop",
     summary="Stop RTSP stream worker",
     description="Stop a managed RTSP stream by `stream_id`.",
@@ -355,7 +366,7 @@ async def stop_stream(
     return {"status": "stopped" if stopped else "not_running"}
 
 
-@router.get(
+@live_router.get(
     "/streams/status",
     summary="List stream workers",
     description="List all managed RTSP stream workers and their last detection timestamps.",
@@ -386,7 +397,7 @@ async def streams_status(
     return {"streams": [s.__dict__ for s in manager.list_status()]}
 
 
-@router.get(
+@live_router.get(
     "/streams/recordings",
     summary="List stream recordings",
     description="List available recorded video files for all streams.",
@@ -431,7 +442,7 @@ async def streams_recordings(request: Request) -> dict[str, object]:
     return {"recordings": recordings}
 
 
-@router.get(
+@live_router.get(
     "/streams/{stream_id}/preview",
     summary="Stream preview (MJPEG)",
     description="MJPEG preview of the latest annotated frame for a given stream.",

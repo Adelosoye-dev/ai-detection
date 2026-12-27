@@ -28,6 +28,10 @@ def save_upload_file(upload_file: UploadFile, target_dir: str, allowed_ext: tupl
     filename = f"{uuid.uuid4().hex}{ext}"
     file_path = os.path.join(target_dir, filename)
 
+    limit = settings.max_upload_mb * 1024 * 1024
+    if limit and (upload_file.size or 0) > limit:
+        raise FileValidationError(f"File is larger than {settings.max_upload_mb} MB")
+
     with open(file_path, "wb") as buffer:
         shutil.copyfileobj(upload_file.file, buffer)
 

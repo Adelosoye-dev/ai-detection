@@ -4,7 +4,7 @@ import os
 import cv2
 
 from app.core.config import settings
-from app.services.detection_service import DetectionService
+from app.services.detection_service import DetectionService, summarize
 from app.utils.alert import play_alert_async
 from app.utils.run_id import make_run_id
 
@@ -37,7 +37,7 @@ class ImageProcessor:
         logger.info("Image processed", extra={"image_path": image_path, "detections": len(detections)})
 
         return {
-            "weapon_detected": len(detections) > 0,
+            **summarize(detections),
             "detections": detections,
             "annotated_image_path": annotated_path,
         }

@@ -1,13 +1,15 @@
 import os
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.api.routes import router
+from app.api.routes import live_router, router
+from app.api.ui_routes import live_router as ui_live_router
 from app.api.ui_routes import router as ui_router
 from app.core.config import settings
 from app.core.logger import setup_logging
-from app.models.model_loader import get_model
+from app.models.model_loader import get_models
 from app.services.detection_service import DetectionService
 from app.services.camera_monitor import CameraMonitor
 from app.services.stream_manager import StreamManager
@@ -20,14 +22,27 @@ def create_app() -> FastAPI:
     os.makedirs("results", exist_ok=True)
     os.makedirs(settings.results_stream_recordings_dir, exist_ok=True)
     application = FastAPI(title=settings.app_name)
+
+    @application.middleware("http")
+    async def reject_large_uploads(request: Request, call_next):
+        # Check the declared size first, so a huge body is never read or parsed
+        limit = settings.max_upload_mb * 1024 * 1024
+        length = request.headers.get("content-length", "")
+        if limit and length.isdigit() and int(length) > limit + 1024 * 1024:
+            return JSONResponse({"detail": f"File is larger than {settings.max_upload_mb} MB"}, status_code=413)
+        return await call_next(request)
+
     application.include_router(router)
     application.include_router(ui_router)
     application.mount("/results", StaticFiles(directory="results"), name="results")
-    application.mount(
-        "/recordings",
-        StaticFiles(directory=settings.results_stream_recordings_dir),
-        name="stream-recordings",
-    )
+    if settings.enable_live_monitoring:
+        application.include_router(live_router)
+        application.include_router(ui_live_router)
+        application.mount(
+            "/recordings",
+            StaticFiles(directory=settings.results_stream_recordings_dir),
+            name="stream-recordings",
+        )
 
     @application.on_event("startup")
     def startup_event() -> None:
@@ -47,8 +62,8 @@ def create_app() -> FastAPI:
 
             os.makedirs(path, exist_ok=True)
 
-        # Warm model
-        get_model()
+        # Warm models
+        get_models()
         # Shared services
         detection_service = DetectionService()
         application.state.detection_service = detection_service

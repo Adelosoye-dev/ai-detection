@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Weapon Detection Demo</title>
+    <title>Gun, Fire &amp; Smoke Detection Demo</title>
     <style>
       :root {
         --bg: #0b0d10;
@@ -239,7 +239,7 @@
   <body>
     <div class="shell">
       <header>
-        <h1>Weapon Detection Demo</h1>
+        <h1>Gun, Fire &amp; Smoke Detection Demo</h1>
         <!-- <p class="subtitle">YOLOv8-powered visual threat detection. Upload media or monitor your screen live.</p> -->
       </header>
 
@@ -253,17 +253,19 @@
             <h3>Confidence Gate</h3>
             <p>0.30+ for alerts</p>
           </div>
+          {% if settings.enable_live_monitoring %}
           <div class="stat">
             <h3>Live Monitor</h3>
             <p>Local Screen Capture</p>
           </div>
+          {% endif %}
         </div>
 
         <div class="grid">
           <div class="card">
             <div class="badge">Image Analysis</div>
             <h2>Analyze Image</h2>
-            <p>Upload a still image for weapon detection.</p>
+            <p>Upload a still image for gun, fire and smoke detection.</p>
             <form id="image-form" action="/ui/analyze-image" method="post" enctype="multipart/form-data">
               <label for="image-file">Choose image</label>
               <input id="image-file" type="file" name="file" accept="image/*" required />
@@ -274,7 +276,7 @@
             </form>
             {% if image_result %}
               <div class="result">
-                <strong>Weapon Detected:</strong> {{ image_result.weapon_detected }}<br />
+                <strong>Gun:</strong> {{ image_result.weapon_detected }} &middot; <strong>Fire:</strong> {{ image_result.fire_detected }} &middot; <strong>Smoke:</strong> {{ image_result.smoke_detected }}<br />
                 <strong>Detections:</strong>
                 <ul>
                   {% for det in image_result.detections %}
@@ -293,7 +295,7 @@
           <div class="card">
             <div class="badge">Video Analysis</div>
             <h2>Analyze Video</h2>
-            <p>Process a video to detect weapons across frames.</p>
+            <p>Process a video to detect guns, fire and smoke across frames.</p>
             <form id="video-form" action="/ui/analyze-video" method="post" enctype="multipart/form-data">
               <label for="video-file">Choose video</label>
               <input id="video-file" type="file" name="file" accept="video/*" required />
@@ -304,7 +306,7 @@
             </form>
             {% if video_result %}
               <div class="result">
-                <strong>Weapon Detected:</strong> {{ video_result.weapon_detected }}<br />
+                <strong>Gun:</strong> {{ video_result.weapon_detected }} &middot; <strong>Fire:</strong> {{ video_result.fire_detected }} &middot; <strong>Smoke:</strong> {{ video_result.smoke_detected }}<br />
                 <strong>Detections:</strong>
                 <ul>
                   {% for det in video_result.detections %}
@@ -327,6 +329,7 @@
             {% endif %}
           </div>
 
+          {% if settings.enable_live_monitoring %}
           <div class="card">
             <div class="badge">Live Monitor</div>
             <h2>Screen Monitor</h2>
@@ -343,7 +346,9 @@
             </div>
             <img class="preview" id="screen-stream" style="display:none" alt="Screen Stream" />
           </div>
+          {% endif %}
 
+          {% if settings.enable_live_monitoring %}
           <div class="card">
             <div class="badge">Camera Monitor</div>
             <h2>Camera Stream</h2>
@@ -353,7 +358,9 @@
             </div>
             <img class="preview" id="camera-stream" style="display:none" alt="Camera Stream" />
           </div>
+          {% endif %}
 
+          {% if settings.enable_gallery %}
           <div class="card">
             <div class="badge">Results</div>
             <h2>Results Gallery</h2>
@@ -366,6 +373,7 @@
             <div id="gallery"></div>
             <div class="status" id="gallery-status">Last updated: --</div>
           </div>
+          {% endif %}
         </div>
       </div>
     </div>
@@ -451,8 +459,10 @@
         refreshTimer = setInterval(loadGallery, 5000);
       }
 
+      {% if settings.enable_gallery %}
       loadGallery();
       startRealtime();
+      {% endif %}
 
       imageForm?.addEventListener('submit', () => {
         imageForm.classList.add('loading');
