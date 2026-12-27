@@ -14,6 +14,8 @@ from app.utils.run_id import make_run_id
 
 logger = logging.getLogger(__name__)
 
+WEBCAM = "webcam"  # source name for the camera attached to this computer
+
 
 @dataclass
 class StreamStatus:
@@ -22,6 +24,9 @@ class StreamStatus:
     running: bool
     last_detection_ts: float | None
     started_at: float | None
+    state: str
+    preview_ready: bool
+    detections: list[str]
 
 
 class StreamWorker:
@@ -43,6 +48,8 @@ class StreamWorker:
         self._last_detection_ts: float | None = None
         self._started_at: float | None = None
         self._record_path: str | None = None
+        self._state = "connecting"
+        self._labels: list[str] = []
 
     def start(self) -> None:
         run_id = make_run_id()
@@ -78,31 +85,49 @@ class StreamWorker:
             running=self.is_running(),
             last_detection_ts=self._last_detection_ts,
             started_at=self._started_at,
+            state=self._state if self.is_running() else "stopped",
+            preview_ready=self._latest_annotated is not None,
+            detections=self._labels,
         )
 
+    def _open_capture(self) -> cv2.VideoCapture:
+        if self.rtsp_url == WEBCAM:
+            cap = cv2.VideoCapture(0)
+        else:
+            timeouts = [cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, 10000, cv2.CAP_PROP_READ_TIMEOUT_MSEC, 10000]
+            cap = cv2.VideoCapture(self.rtsp_url, cv2.CAP_FFMPEG, timeouts)
+        cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+        return cap
+
     def _capture_loop(self) -> None:
-        cap = cv2.VideoCapture(self.rtsp_url)
-        try:
-            cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
-        except Exception:
-            pass
+        """Keep the newest frame, and reconnect if the feed fails or drops."""
+        while not self._stop_event.is_set():
+            cap = self._open_capture()
+            try:
+                if cap.isOpened():
+                    self._read_frames(cap)
+                else:
+                    logger.warning("Unable to open stream %s", self.stream_id)
+            finally:
+                cap.release()
+            with self._frame_lock:
+                self._latest_frame = None
+            self._state = "reconnecting"
+            self._stop_event.wait(3)
 
-        if not cap.isOpened():
-            logger.error("Unable to open RTSP stream", extra={"stream_id": self.stream_id})
-            self._stop_event.set()
-            return
-
-        try:
-            while not self._stop_event.is_set():
-                ret, frame = cap.read()
-                if not ret:
-                    time.sleep(0.05)
-                    continue
-                with self._frame_lock:
-                    self._latest_frame = frame
-                time.sleep(0.001)
-        finally:
-            cap.release()
+    def _read_frames(self, cap: cv2.VideoCapture) -> None:
+        failures = 0
+        while not self._stop_event.is_set() and failures < 20:
+            ret, frame = cap.read()
+            if not ret:
+                failures += 1
+                time.sleep(0.05)
+                continue
+            failures = 0
+            with self._frame_lock:
+                self._latest_frame = frame
+            self._state = "live"
+            time.sleep(0.001)
 
     def _inference_loop(self) -> None:
         interval = 1.0 / max(1, settings.stream_inference_fps)
@@ -126,6 +151,7 @@ class StreamWorker:
 
             with self._frame_lock:
                 self._latest_annotated = annotated
+            self._labels = [f"{d['object']} {d['confidence']:.0%}" for d in detections]
 
             if detections:
                 self._persist_counter += 1
@@ -185,7 +211,7 @@ class StreamManager:
         with self._lock:
             if stream_id in self._streams and self._streams[stream_id].is_running():
                 return False
-            if len(self._streams) >= settings.max_streams:
+            if sum(w.is_running() for w in self._streams.values()) >= settings.max_streams:
                 raise RuntimeError("Max streams reached")
             worker = StreamWorker(stream_id, rtsp_url, self.detection_service)
             self._streams[stream_id] = worker

@@ -333,7 +333,7 @@
           <div class="card">
             <div class="badge">Live Monitor</div>
             <h2>Screen Monitor</h2>
-            <p>Run a real-time monitor of your primary display.</p>
+            <p>Checks whatever is showing on this computer's screen. It does not use a camera.</p>
             <div class="button-row">
               <button class="button" onclick="startMonitor()">Start</button>
               <button class="button warn" onclick="stopMonitor()">Stop</button>
@@ -350,13 +350,12 @@
 
           {% if settings.enable_live_monitoring %}
           <div class="card">
-            <div class="badge">Camera Monitor</div>
-            <h2>Camera Stream</h2>
-            <p>Live annotated stream from webcam or RTSP (after starting monitor).</p>
+            <div class="badge">Live Video</div>
+            <h2>Drone, Camera or Webcam</h2>
+            <p>Connect a live video feed and watch detections as they happen.</p>
             <div class="button-row">
-              <button class="button secondary" onclick="toggleCameraStream()">Toggle Camera Stream</button>
+              <a class="button secondary" style="text-decoration:none" href="/live">Open Live Video</a>
             </div>
-            <img class="preview" id="camera-stream" style="display:none" alt="Camera Stream" />
           </div>
           {% endif %}
 
@@ -480,17 +479,6 @@
         const img = document.getElementById('screen-stream');
         if (img.style.display === 'none') {
           img.src = `/screen/stream?ts=${Date.now()}`;
-          img.style.display = 'block';
-        } else {
-          img.src = '';
-          img.style.display = 'none';
-        }
-      }
-
-      function toggleCameraStream() {
-        const img = document.getElementById('camera-stream');
-        if (img.style.display === 'none') {
-          img.src = `/camera/stream?ts=${Date.now()}`;
           img.style.display = 'block';
         } else {
           img.src = '';

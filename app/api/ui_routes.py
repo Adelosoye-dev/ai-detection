@@ -67,6 +67,11 @@ async def root() -> RedirectResponse:
     return RedirectResponse(url="/ui")
 
 
+@live_router.get("/live", response_class=HTMLResponse)
+async def live_page(request: Request) -> HTMLResponse:
+    return templates.TemplateResponse("live.html", {"request": request})
+
+
 @live_router.get("/streams/wall", response_class=HTMLResponse)
 async def streams_wall(request: Request) -> HTMLResponse:
     return templates.TemplateResponse("streams_wall.html", {"request": request})

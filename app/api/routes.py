@@ -13,7 +13,7 @@ from app.services.detection_service import DetectionService
 from app.services.image_processor import ImageProcessor
 from app.services.screen_monitor import ScreenMonitor
 from app.services.camera_monitor import CameraMonitor
-from app.services.stream_manager import StreamManager
+from app.services.stream_manager import WEBCAM, StreamManager
 from app.services.video_processor import VideoProcessor
 from app.utils.file_handler import FileValidationError, save_upload_file
 
@@ -351,6 +351,19 @@ async def start_stream(
 
 
 @live_router.post(
+    "/streams/start-webcam",
+    summary="Start the webcam of the computer running the app",
+    description="Use this to try live detection without a drone or IP camera.",
+)
+def start_webcam_stream(
+    stream_id: str = Query(default="webcam", description="Name for this stream."),
+    manager: StreamManager = Depends(get_stream_manager),
+) -> dict[str, str]:
+    started = manager.start_stream(stream_id, WEBCAM)
+    return {"status": "started" if started else "already_running", "stream_id": stream_id}
+
+
+@live_router.post(
     "/streams/stop",
     summary="Stop RTSP stream worker",
     description="Stop a managed RTSP stream by `stream_id`.",
@@ -383,6 +396,9 @@ async def stop_stream(
                                 "running": True,
                                 "last_detection_ts": 1710334800.0,
                                 "started_at": 1710334700.0,
+                                "state": "live",
+                                "preview_ready": True,
+                                "detections": ["Gun 81%"],
                             }
                         ]
                     }

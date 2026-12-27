@@ -30,6 +30,11 @@ py -3.11 -m venv .venv
 
 - Swagger: http://localhost:8000/docs
 - Test page: http://localhost:8000/ui
+- Live video: http://localhost:8000/live
+
+## Live video
+
+Open `/live`, then start the webcam or paste an RTSP address from a drone, phone or network camera and click **Connect**. The app reconnects by itself if the feed drops. For a drone that only offers RTMP, send it to a media server such as MediaMTX and use the server's RTSP address.
 
 ## Main endpoints
 
@@ -77,5 +82,6 @@ The API has no login, and `/streams/status` shows full RTSP addresses, including
 ## Credits
 
 - Original project by [fktona](https://github.com/fktona) and [Olajumoke](https://github.com/Adelosoye-dev)
+- Gun model: [Subh775/Firearm_Detection_Yolov8n](https://huggingface.co/Subh775/Firearm_Detection_Yolov8n) (AGPL-3.0)
 - Fire and smoke model: [rabahdev/fire-smoke-yolov8n](https://huggingface.co/rabahdev/fire-smoke-yolov8n) (AGPL-3.0)
 - Detection library: [Ultralytics](https://github.com/ultralytics/ultralytics) (AGPL-3.0)
