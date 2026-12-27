@@ -65,9 +65,9 @@ See `app/core/config.py` for the full list.
 
 ## Hosting
 
-The `Dockerfile` runs an upload-only server: live monitoring and the gallery are off, and uploads are limited to 50 MB. It needs more than 512 MB of memory; 2 GB is recommended.
+The `Dockerfile` runs an upload-only server: live monitoring and the gallery are off, and uploads are limited to 50 MB. It peaks at just under 512 MB of memory with one user at a time, so allow 2 GB for heavier use.
 
-`render.yaml` sets this up on Render's Standard plan (paid):
+`render.yaml` sets this up on Render's free plan, where images take around 10 seconds and videos can take minutes:
 https://render.com/deploy?repo=https://github.com/Adelosoye-dev/ai-detection
 
 ## Security

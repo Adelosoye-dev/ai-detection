@@ -2,6 +2,11 @@ services:
   - type: web
     name: ai-detection
     runtime: docker
-    # The two models need more than 512 MB, so the free and starter plans are too small
-    plan: standard
-    healthCheckPath: /openapi.json
+    # Free handles images slowly and short videos very slowly.
+    # Use starter or standard for faster results.
+    plan: free
+    envVars:
+      - key: WEAPON_DETECT_CONF_THRESHOLD
+        value: "0.4"
+      - key: WEAPON_DETECT_ALERT_CONF_THRESHOLD
+        value: "0.5"
