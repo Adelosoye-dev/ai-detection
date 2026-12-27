@@ -1,0 +1,28 @@
+name: docker-test
+on: {push: {branches: [docker-test]}}
+permissions: {contents: read}
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix: {cpus: ["0.1", "0.5"]}
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -q -t app .
+      - run: |
+          docker run --rm -v "$PWD:/out" -u 0 app python -c "
+          from ultralytics.utils import ASSETS; import cv2
+          f=cv2.imread(str(ASSETS/'bus.jpg')); cv2.imwrite('/out/small.jpg',f); cv2.imwrite('/out/phone12mp.jpg',cv2.resize(f,(3000,4000)))
+          for n,s in (('480p',(640,480)),('1080p',(1920,1080))):
+              g=cv2.resize(f,s); w=cv2.VideoWriter(f'/out/{n}.mp4',cv2.VideoWriter_fourcc(*'mp4v'),25.0,s)
+              [w.write(g) for _ in range(125)]; w.release()"
+          docker run -d --name app --memory=512m --memory-swap=512m --cpus=${{ matrix.cpus }} -e PORT=10000 -p 10000:10000 app
+          t=$SECONDS; while [ $((SECONDS-t)) -lt 240 ]; do curl -sf -o /dev/null localhost:10000/openapi.json && break; sleep 1; done
+          echo "RESULT ready after $((SECONDS-t))s"
+          for f in small.jpg phone12mp.jpg phone12mp.jpg; do echo "RESULT $f $(curl -s -m 120 -o /dev/null -w '%{http_code} %{time_total}s' -F file=@$f localhost:10000/analyze-image)"; done
+          for f in 480p.mp4 1080p.mp4; do echo "RESULT 5s video $f $(curl -s -m 180 -o /dev/null -w '%{http_code} %{time_total}s' -F file=@$f localhost:10000/analyze-video)"; done
+          echo "RESULT mem $(docker stats --no-stream --format '{{.MemUsage}}' app) peak $(docker exec app cat /sys/fs/cgroup/memory.peak)"
+          echo "RESULT state $(docker inspect -f 'running={{.State.Running}} oom={{.State.OOMKilled}} exit={{.State.ExitCode}}' app)"
+          docker logs app 2>&1 | tail -5
