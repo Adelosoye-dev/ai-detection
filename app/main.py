@@ -1,7 +1,9 @@
 import os
+from pathlib import Path
 
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.openapi.docs import get_swagger_ui_html
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api.routes import live_router, router
@@ -21,7 +23,20 @@ def create_app() -> FastAPI:
     # StaticFiles requires these directories to exist when it is mounted
     os.makedirs("results", exist_ok=True)
     os.makedirs(settings.results_stream_recordings_dir, exist_ok=True)
-    application = FastAPI(title=settings.app_name)
+    application = FastAPI(title=settings.app_name, docs_url=None, redoc_url=None)
+
+    # Serve the Swagger files ourselves: the default CDN is blocked on some networks
+    application.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
+
+    @application.get("/docs", include_in_schema=False)
+    async def swagger_docs() -> HTMLResponse:
+        return get_swagger_ui_html(
+            openapi_url="/openapi.json",
+            title=f"{settings.app_name} - Swagger UI",
+            swagger_js_url="/static/swagger/swagger-ui-bundle.js",
+            swagger_css_url="/static/swagger/swagger-ui.css",
+            swagger_favicon_url="/static/swagger/favicon-32x32.png",
+        )
 
     @application.middleware("http")
     async def reject_large_uploads(request: Request, call_next):
