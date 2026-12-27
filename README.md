@@ -76,6 +76,6 @@ The API has no login, and `/streams/status` shows full RTSP addresses, including
 
 ## Credits
 
-- Created by [Adelosoye-dev](https://github.com/Adelosoye-dev) and [fktona](https://github.com/fktona)
+- Original project by [fktona](https://github.com/fktona) and [Olajumoke](https://github.com/Adelosoye-dev)
 - Fire and smoke model: [rabahdev/fire-smoke-yolov8n](https://huggingface.co/rabahdev/fire-smoke-yolov8n) (AGPL-3.0)
 - Detection library: [Ultralytics](https://github.com/ultralytics/ultralytics) (AGPL-3.0)
