@@ -65,4 +65,4 @@ The API has no login, and `/streams/status` shows full RTSP addresses, including
 
 ## Credits
 
-Original project by [fktona](https://github.com/fktona).
+Original project by [fktona](https://github.com/fktona) and [Olajumoke](https://github.com/Adelosoye-dev).
